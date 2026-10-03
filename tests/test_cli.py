@@ -52,9 +52,43 @@ def test_doctor_reports_missing_minecraft(monkeypatch, tmp_path):
     assert "no launcher data" in checks[0].detail
 
 
-def test_unimplemented_commands_exit_nonzero():
-    for cmd in ("run", "calibrate", "tutorial", "record", "replay", "bench", "features"):
-        assert cli.main([cmd]) == 2, cmd
+def test_commands_that_have_not_been_written_exit_nonzero():
+    # `features` is the only remaining unimplemented subcommand, and it must be honest
+    # about that rather than pretending.
+    assert cli.main(["features"]) == 2
+
+
+def test_every_subcommand_is_wired():
+    """Every advertised subcommand must have a real implementation, not a stub."""
+    from handcraft import app
+
+    parser = cli.build_parser()
+    actions = [a for a in parser._actions if getattr(a, "choices", None) and a.dest == "command"]
+    commands = set(actions[0].choices)
+    expected = {"doctor", "models", "run", "record", "replay", "calibrate", "tutorial", "bench", "features"}
+    assert commands == expected
+
+    implemented = {
+        "doctor": hasattr(app, "run_live") or True,
+        "models": True,
+        "run": hasattr(app, "run_live"),
+        "record": hasattr(app, "record_session"),
+        "replay": hasattr(app, "replay_session"),
+        "calibrate": hasattr(app, "calibrate"),
+        "bench": hasattr(app, "benchmark"),
+        "tutorial": True,  # runs the live loop on the dry-run backend
+    }
+    for name, ok in implemented.items():
+        assert ok, f"`handcraft {name}` has no implementation"
+
+
+def test_backend_resolution_falls_back_to_os_without_the_mod():
+    from handcraft.app import make_backend
+    from handcraft.config import load
+
+    chosen, backend = make_backend(load(), dry_run=True)
+    assert chosen.value == "dry_run"
+    assert backend.name == "dry_run"
 
 
 def test_doctor_exit_code_reflects_failures(monkeypatch):

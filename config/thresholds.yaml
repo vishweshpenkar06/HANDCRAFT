@@ -1,4 +1,4 @@
-# HandCraft thresholds. EVERY number here is in normalised units, never pixels.
+﻿# HandCraft thresholds. EVERY number here is in normalised units, never pixels.
 #
 #   hand distances  -> palm sizes (wrist -> middle-finger MCP)
 #   pose distances  -> shoulder widths
@@ -17,15 +17,54 @@ hand:
   # a 0.42 pinch must open past 0.55 before it lets go, or the cursor chatters.
   pinch_enter: 0.42
   pinch_exit: 0.55
-  # fingertip-to-wrist distance vs the same finger's PIP-to-wrist distance.
-  # below the ratio => curled.
-  curl_ratio: 0.62
+  # fingertip-to-wrist distance divided by that finger's PIP-to-wrist distance.
+  # 1.0 is the geometric split: an extended finger's tip is farther from the wrist
+  # than its own middle joint, a curled one's is closer. Scale-free, one number
+  # fits every hand. Measured: open hand ~1.28, tight fist ~0.70.
+  curl_ratio: 1.0
 
 pose:
   # Fraction of frame width occupied by the shoulder span. Sits behind the
   # "Move back / Move closer" hints in the tutorial.
   shoulder_width_min: 0.16
   shoulder_width_max: 0.80
+
+crouch:
+  # Shoulder drop below the calibrated neutral, in shoulder widths. Release is well
+  # below activate on purpose: a user hovering at exactly crouch height must not
+  # flicker between sneaking and standing.
+  crouch_activate: 0.22
+  crouch_release: 0.15
+
+motion:
+  # Peak speed below which nothing is happening. This is the single most important
+  # false-trigger guard in the system: it is what stops a resting hand, a shift in
+  # posture or a cough from reaching any rule at all. Units per SECOND.
+  stationary_speed: 0.18
+  swipe_displacement: 0.30
+  # Measured on the synthetic hand, in shoulder-widths per second: a deliberate swipe
+  # peaks around 8, reaching for a drink peaks around 1.4. The band below sits between
+  # the two with margin, because a threshold that admits a 1.4 speed means the player
+  # changes hotbar slot every time they reach for anything.
+  swipe_peak_speed: 4.0
+  swipe_max_duration_s: 0.60
+  # A punch moves toward the camera, so it barely moves in the image plane. It is
+  # detected on z depth and hand growth instead.
+  punch_depth: 0.16
+  punch_speed: 1.00
+  # Stab additionally requires the hand to be a POINT, otherwise "swipe down to change
+  # slot" would also start mining.
+  stab_drop: 0.22
+  stab_speed: 1.00
+  body_lean: 0.16
+  body_burst: 0.18
+  arm_swing_amplitude: 0.06
+  arm_swing_min_hz: 0.8
+  arm_swing_max_hz: 3.2
+  # Arm-swing energy (amplitude x frequency) cut points for walk and run. The trainer
+  # rewrites these per user.
+  walk_threshold: 0.08
+  run_threshold: 0.18
 
 temporal:
   stability_frames: 3    # consecutive agreeing frames before a gesture counts

@@ -55,15 +55,18 @@ logging:
 
 # Discrete bindings, evaluated in this order. The first match that passes the
 # confidence bands and the action's cooldown wins.
+#
+# Only PRESS-side actions belong here. USE_RELEASE / ATTACK_RELEASE / CURSOR_RELEASE
+# are *edges* derived by the pipeline from the press level, so binding them here would
+# emit a release on every frame the gesture is merely absent. Same for LOOK_CLUTCH,
+# which is a level the look controller applies continuously while a fist is held.
 gestures:
-  - {gesture: FIST,       hand: right,  action: LOOK_CLUTCH}
   - {gesture: PINCH,      hand: right,  action: CURSOR_GRAB}
-  - {gesture: PINCH,      hand: right,  action: CURSOR_RELEASE, enabled: false}
   - {gesture: OPEN_PALM,  hand: right,  action: USE_PRESS}
-  - {gesture: OPEN_PALM,  hand: either, action: USE_RELEASE}
-  - {gesture: THUMB_UP,   hand: left,   action: HOTBAR_NEXT}
-  - {gesture: THUMB_DOWN, hand: left,   action: HOTBAR_PREV}
-  - {gesture: POINT,      hand: both,   action: ARM_TOGGLE}
+
+# ARM_TOGGLE is deliberately NOT bound here. Arm/disarm is "hold both open palms for a
+# second", implemented as a level plus a debounce in the pipeline, because binding it to
+# a single-hand gesture fires it on every frame that gesture is recognised.
 
 # Analogue control, evaluated every frame from features rather than gesture edges.
 continuous:

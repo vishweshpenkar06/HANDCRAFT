@@ -87,10 +87,68 @@ class Thresholds(BaseModel):
         min_hold_ms: int = Field(120, ge=0, le=5000)
         window_frames: int = Field(30, ge=4, le=300)
 
+    class Motion(BaseModel):
+        """Dynamic-motion thresholds. Speeds are units per SECOND, so a 60 fps machine
+        and a 15 fps machine produce comparable numbers."""
+
+        model_config = Strict
+        # Below this peak speed nothing is happening. This is the single most
+        # important false-trigger guard in the system.
+        stationary_speed: float = Field(0.18, gt=0.0)
+        swipe_displacement: float = Field(0.30, gt=0.0)
+        swipe_peak_speed: float = Field(1.20, gt=0.0)
+        swipe_max_duration_s: float = Field(0.60, gt=0.0, le=5.0)
+        punch_depth: float = Field(0.16, gt=0.0)
+        punch_speed: float = Field(1.00, gt=0.0)
+        stab_drop: float = Field(0.22, gt=0.0)
+        stab_speed: float = Field(1.00, gt=0.0)
+        body_lean: float = Field(0.10, gt=0.0)
+        body_burst: float = Field(0.18, gt=0.0)
+        arm_swing_amplitude: float = Field(0.06, gt=0.0)
+        arm_swing_min_hz: float = Field(0.8, gt=0.0)
+        arm_swing_max_hz: float = Field(3.2, gt=0.0)
+        # Walk/run are calibrated per user: `walk_threshold` and `run_threshold` are
+        # arm-swing energy (amplitude x frequency) cut points.
+        walk_threshold: float = Field(0.08, gt=0.0)
+        run_threshold: float = Field(0.18, gt=0.0)
+
+        @field_validator("run_threshold")
+        @classmethod
+        def _ordered(cls, v: float, info: Any) -> float:
+            lo = info.data.get("walk_threshold")
+            if lo is not None and v <= lo:
+                raise ValueError("motion.run_threshold must be > motion.walk_threshold")
+            return v
+
+        @field_validator("arm_swing_max_hz")
+        @classmethod
+        def _hz_ordered(cls, v: float, info: Any) -> float:
+            lo = info.data.get("arm_swing_min_hz")
+            if lo is not None and v <= lo:
+                raise ValueError("motion.arm_swing_max_hz must be > motion.arm_swing_min_hz")
+            return v
+
+    class Crouch(BaseModel):
+        model_config = Strict
+        # Shoulder drop below neutral, in shoulder widths. release < activate is the
+        # hysteresis gap that stops a hover-at-threshold from flickering.
+        crouch_activate: float = Field(0.22, gt=0.0)
+        crouch_release: float = Field(0.15, ge=0.0)
+
+        @field_validator("crouch_release")
+        @classmethod
+        def _ordered(cls, v: float, info: Any) -> float:
+            hi = info.data.get("crouch_activate")
+            if hi is not None and v >= hi:
+                raise ValueError("pose.crouch_release must be < pose.crouch_activate (hysteresis)")
+            return v
+
     confidence: Confidence = Field(default_factory=Confidence)
     hand: Hand = Field(default_factory=Hand)
     pose: Pose = Field(default_factory=Pose)
     temporal: Temporal = Field(default_factory=Temporal)
+    motion: Motion = Field(default_factory=Motion)
+    crouch: Crouch = Field(default_factory=Crouch)
 
 
 class GestureBinding(BaseModel):
@@ -123,6 +181,10 @@ class Controls(BaseModel):
         strafe_source: BodyMotion = BodyMotion.BODY_LEAN_LEFT
         run_gesture: Literal["none", "arm_swing", "lean_forward"] = "arm_swing"
         analog_speed: float = Field(1.0, gt=0.0)
+        # The numeric walk/run cut points live in thresholds.yaml under `motion`, so
+        # calibration has exactly one place to write to (see DECISIONS.md D8).
+
+    movement: Movement = Field(default_factory=Movement)
 
     class Camera(BaseModel):
         model_config = Strict
@@ -228,6 +290,11 @@ class GestureConfig(BaseModel):
     )
     # Personal gestures trained on-device in Phase 17. Empty by default.
     custom_gestures: list[str] = Field(default_factory=list)
+    # Gestures that are ambiguous from a single webcam and therefore off unless asked
+    # for by name. THUMB_UP/THUMB_DOWN look almost identical to a FIST, and a false
+    # FIST means the camera clutches mid-turn, which is far worse than a missed
+    # hotbar gesture.
+    experimental_gestures: list[HandGesture] = Field(default_factory=list)
 
 
 class TutorialStep(BaseModel):

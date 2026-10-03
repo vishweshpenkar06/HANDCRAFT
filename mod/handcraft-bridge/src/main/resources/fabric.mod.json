@@ -1,0 +1,19 @@
+﻿{
+	"schemaVersion": 1,
+	"id": "handcraft-bridge",
+	"version": "${version}",
+	"name": "HandCraft Bridge",
+	"description": "Applies webcam gesture input inside Minecraft. Listens on loopback UDP from the HandCraft engine. Pair it with the HandCraft Python engine; on its own it does nothing.",
+	"authors": ["HandCraft"],
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.handcraft.bridge.HandCraftBridge"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.0",
+		"minecraft": "~1.21.8",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

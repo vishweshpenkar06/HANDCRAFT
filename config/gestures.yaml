@@ -9,11 +9,15 @@ priority:
   - PINCH
   - FIST
   - POINT
-  - THUMB_UP
-  - THUMB_DOWN
   - TWO_FINGER
   - THREE_FINGER
   - OPEN_PALM
+
+# THUMB_UP and THUMB_DOWN are deliberately absent. From one camera they are nearly
+# indistinguishable from a FIST, and a false FIST clutches the camera mid-turn. They
+# stay defined in the vocabulary (and in the tutorial's vocabulary list) so a user who
+# wants them can name them here, at the cost of the ambiguity.
+experimental_gestures: []
 
 enabled_motions:
   - HAND_SWIPE_LEFT
