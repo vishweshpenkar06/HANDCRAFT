@@ -1,0 +1,33 @@
+# HandCraft thresholds. EVERY number here is in normalised units, never pixels.
+#
+#   hand distances  -> palm sizes (wrist -> middle-finger MCP)
+#   pose distances  -> shoulder widths
+#
+# Values are starting points, not constants. `handcraft calibrate` writes a
+# profile under config/profiles/ that overrides any of these dotted paths, e.g.
+#   hand.pinch_enter: 0.38
+# so a body with a different hand size reuses the same rules.
+
+confidence:
+  candidate: 0.60   # below this a gesture is ignored entirely
+  confirmed: 0.80   # above this it may drive input
+
+hand:
+  # thumb-tip -> index-tip distance, in palm sizes. exit > enter is deliberate:
+  # a 0.42 pinch must open past 0.55 before it lets go, or the cursor chatters.
+  pinch_enter: 0.42
+  pinch_exit: 0.55
+  # fingertip-to-wrist distance vs the same finger's PIP-to-wrist distance.
+  # below the ratio => curled.
+  curl_ratio: 0.62
+
+pose:
+  # Fraction of frame width occupied by the shoulder span. Sits behind the
+  # "Move back / Move closer" hints in the tutorial.
+  shoulder_width_min: 0.16
+  shoulder_width_max: 0.80
+
+temporal:
+  stability_frames: 3    # consecutive agreeing frames before a gesture counts
+  min_hold_ms: 120       # a confirmed gesture must persist this long
+  window_frames: 30      # rolling window for motion features (~1s at 30fps)

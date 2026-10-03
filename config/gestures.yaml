@@ -1,0 +1,33 @@
+# Gesture recognition policy. Rule parameters for individual gestures land in
+# Phase 6 (static) and Phase 7 (motion) as they are implemented and measured --
+# inventing numbers here before there is video to tune them against would just be
+# fiction that later has to be un-invented.
+
+# First match wins. Order matters: PINCH must beat OPEN_PALM because a pinching
+# hand also has extended fingers, and FIST must beat POINT for the same reason.
+priority:
+  - PINCH
+  - FIST
+  - POINT
+  - THUMB_UP
+  - THUMB_DOWN
+  - TWO_FINGER
+  - THREE_FINGER
+  - OPEN_PALM
+
+enabled_motions:
+  - HAND_SWIPE_LEFT
+  - HAND_SWIPE_RIGHT
+  - HAND_SWIPE_UP
+  - HAND_SWIPE_DOWN
+  - PUNCH
+  - STAB
+  - BODY_LEAN_LEFT
+  - BODY_LEAN_RIGHT
+  - BODY_LEAN_FORWARD
+  - UPWARD_BODY_BURST
+  - DOWNWARD_BODY_DROP
+  - RHYTHMIC_ARM_SWING
+
+# Personal gestures recorded with the 30-second trainer (Phase 17).
+custom_gestures: []

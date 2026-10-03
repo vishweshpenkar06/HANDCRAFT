@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "handcraft"
+version = "0.1.0"
+description = "Real-time hand and upper-body gesture control for Minecraft Java Edition, webcam only."
+requires-python = "==3.12.*"
+dependencies = [
+    # mediapipe 1.0.x is a ctypes rewrite of 0.10.x; no tag/CHANGELOG for 1.0.1, so pin exactly.
+    "mediapipe==1.0.1",
+    # mediapipe hard-requires opencv-contrib-python. Installing opencv-python too puts two
+    # packages into `cv2` and breaks the import. contrib includes imshow, which we need.
+    "opencv-contrib-python",
+    "numpy>=2",
+    "pydantic>=2.7",
+    "pyyaml>=6",
+    "pydirectinput>=1.0.4",
+    "pynput>=1.7.7",
+    "psutil>=6",
+    "scikit-learn>=1.5",
+    "joblib>=1.4",
+]
+
+[project.optional-dependencies]
+ml = ["faster-whisper>=1.1", "onnxruntime>=1.19"]
+dev = ["pytest>=8.3", "pytest-timeout>=2.3"]
+
+[project.scripts]
+handcraft = "handcraft.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --timeout=60"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

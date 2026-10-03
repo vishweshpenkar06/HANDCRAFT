@@ -1,0 +1,79 @@
+# HandCraft control mapping: names, policy and safety. Numbers live in
+# thresholds.yaml -- this file decides *which* gesture means *what*.
+
+backend: auto   # auto | os | mod | dry_run   (auto = mod if the bridge answers, else os)
+
+movement:
+  source: RHYTHMIC_ARM_SWING      # walk/run cadence
+  strafe_source: BODY_LEAN_LEFT    # lean right is mapped to its opposite by context
+  run_gesture: arm_swing          # none | arm_swing | lean_forward
+  analog_speed: 1.0
+
+camera:
+  mode: rate                    # rate = hand offset is a turn velocity (joystick)
+  sensitivity_x: 1.0
+  sensitivity_y: 1.0
+  deadzone: 0.03
+  max_delta_per_frame: 25
+  clutch_recenter_gain: 0.25    # fist pulls the reference point back to neutral
+
+safety:
+  emergency_hotkey: F10        # never ESC -- that is Minecraft's pause menu
+  tracking_loss_timeout_ms: 300
+  pose_loss_timeout_ms: 600
+  hand_loss_timeout_ms: 300
+  require_minecraft_focus: true   # Backend A only; the mod bridge ignores focus
+  focus_poll_ms: 100
+  start_armed: false           # control always begins disarmed
+
+capture:
+  device: 0
+  width: 640
+  height: 480
+  fps: 30
+  mirror: true                 # selfie view; flipping happens in exactly one place
+  target_brightness: 110
+
+tracking:
+  num_hands: 2
+  min_detection_confidence: 0.5
+  min_presence_confidence: 0.5
+  min_tracking_confidence: 0.5
+  pose_model: lite             # lite | full | heavy
+
+bridge:
+  host: 127.0.0.1              # loopback only, by design
+  engine_port: 47800           # engine -> mod
+  mod_port: 47801              # mod -> engine
+  deadman_ms: 250              # mod releases everything after this much silence
+  send_hz: 60
+
+logging:
+  jsonl: true
+  path: logs/handcraft.jsonl
+  level: INFO
+
+# Discrete bindings, evaluated in this order. The first match that passes the
+# confidence bands and the action's cooldown wins.
+gestures:
+  - {gesture: FIST,       hand: right,  action: LOOK_CLUTCH}
+  - {gesture: PINCH,      hand: right,  action: CURSOR_GRAB}
+  - {gesture: PINCH,      hand: right,  action: CURSOR_RELEASE, enabled: false}
+  - {gesture: OPEN_PALM,  hand: right,  action: USE_PRESS}
+  - {gesture: OPEN_PALM,  hand: either, action: USE_RELEASE}
+  - {gesture: THUMB_UP,   hand: left,   action: HOTBAR_NEXT}
+  - {gesture: THUMB_DOWN, hand: left,   action: HOTBAR_PREV}
+  - {gesture: POINT,      hand: both,   action: ARM_TOGGLE}
+
+# Analogue control, evaluated every frame from features rather than gesture edges.
+continuous:
+  - {source: right_hand_offset, action: LOOK_DELTA,  gain: 1.0}
+  - {source: right_index_tip,   action: CURSOR_MOVE, gain: 1.0}
+  - {source: arm_swing,         action: MOVE_FORWARD, gain: 1.0}
+
+cooldowns_ms:
+  JUMP: 400
+  USE_PRESS: 350
+  ATTACK_PRESS: 150
+  HOTBAR_NEXT: 300
+  HOTBAR_PREV: 300

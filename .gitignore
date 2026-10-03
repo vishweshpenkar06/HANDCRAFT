@@ -1,0 +1,29 @@
+# reference clones, never committed
+vendor_refs/
+
+# MediaPipe model bundles are large binaries, downloaded by `handcraft models`
+models/*.task
+
+# python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# user data / output
+data/raw/*
+data/processed/*
+data/recordings/*
+!data/**/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# calibration profiles are per-user, may contain personal measurements
+config/profiles/*.yaml
+!config/profiles/.gitkeep
+
+# gradle / fabric
+mod/**/build/
+mod/**/.gradle/
+mod/**/run/

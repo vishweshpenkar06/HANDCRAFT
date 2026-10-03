@@ -1,0 +1,14 @@
+# Keep diffs readable: check out LF everywhere on Windows too.
+* text=auto eol=lf
+
+# Binary assets
+*.task binary
+*.png binary
+*.jpg binary
+*.jar binary
+
+# Gradle / Fabric
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.gradle text eol=lf
+gradle/wrapper/gradle-wrapper.jar binary

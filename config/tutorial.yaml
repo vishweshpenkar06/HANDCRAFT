@@ -1,0 +1,60 @@
+# "HandCraft Academy" -- the first-run tutorial. Rendered in the OpenCV window,
+# so no extra GUI dependency. Steps run in this order; each is skippable and
+# retryable and none of them can send input to Minecraft.
+
+steps:
+  - id: camera_check
+    title: Camera check
+    seconds: 10
+    checks: [camera_opens, fps, brightness, shoulder_span, both_shoulders, hands_in_frame]
+
+  - id: hand_detection
+    title: Hand detection
+    seconds: 10
+    checks: [right_hand_21_landmarks, left_hand_21_landmarks, handedness_correct]
+
+  - id: neutral_calibration
+    title: Neutral pose and calibration
+    seconds: 15
+    checks: [neutral_pose_held, range_of_motion]
+
+  - id: gesture_practice
+    title: Gesture practice
+    seconds: 45
+    gestures:
+      - OPEN_PALM
+      - FIST
+      - PINCH
+      - POINT
+      - HAND_SWIPE_RIGHT
+      - PUNCH
+      - UPWARD_BODY_BURST
+      - DOWNWARD_BODY_DROP
+      - BODY_LEAN_LEFT
+      - RHYTHMIC_ARM_SWING
+      - FIST
+
+  - id: inventory_practice
+    title: Inventory practice
+    seconds: 15
+    checks: [pinch_grab, drag_to_slot, release]
+    hint: Pinch thumb and index together to grab, move, then open to drop.
+
+  - id: safety_demo
+    title: Safety
+    seconds: 5
+    checks: [arm_disarm_once]
+    hint: Hold both open palms for one second to arm and disarm.
+
+  - id: scorecard
+    title: Scorecard
+    seconds: 10
+    checks: [profile_saved]
+
+total_budget_s: 120
+skip_key: s
+retry_key: r
+gesture_timeout_s: 8
+hold_frames_to_pass: 8
+pass_confidence: 0.80
+beeps: true
