@@ -1,4 +1,4 @@
-"""Temporal reasoning: the layer that stops a gesture from firing 30 times a second.
+﻿"""Temporal reasoning: the layer that stops a gesture from firing 30 times a second.
 
 Three mechanisms, each solving a different failure:
 
@@ -11,7 +11,7 @@ Three mechanisms, each solving a different failure:
   of an action regardless of how stable the gesture is.
 
 Plus `DebouncedFlag` for momentary actions (jump, interact) and `StabilityTracker`
-for hold-type actions, and the `GestureState` state machine from masterplan §8.6.
+for hold-type actions, and the `GestureState` state machine from masterplan Â§8.6.
 """
 
 from __future__ import annotations
@@ -180,6 +180,11 @@ class DebouncedFlag:
     _last_condition: bool = field(default=False, init=False)
 
     def update(self, condition: bool, now_ms: float) -> bool:
+        """Advance the flag and return its **level**.
+
+        The level, not an edge: it stays True for as long as the condition holds.
+        `update_edge` is what you want for a one-shot action.
+        """
         if condition != self._last_condition:
             self._last_condition = condition
             self._since_ms = now_ms
@@ -191,6 +196,17 @@ class DebouncedFlag:
         elif self._active and not condition and held_ms >= self.stable_ms:
             self._active = False
         return self._active
+
+    def update_edge(self, condition: bool, now_ms: float) -> bool:
+        """Return True only on the rising edge: once per hold, not once per frame.
+
+        Using `update` for a one-shot action is a real bug: it returns the level, so a
+        gesture held for two seconds re-fires every cooldown window. Holding both fists
+        open and close the inventory repeatedly.
+        """
+        was_active = self._active
+        level = self.update(condition, now_ms)
+        return level and not was_active
 
     @property
     def active(self) -> bool:
@@ -246,7 +262,7 @@ class Stabilizer:
 
 @dataclass
 class PinchFSM:
-    """masterplan §8.6's pinch state machine.
+    """masterplan Â§8.6's pinch state machine.
 
     Separate from Stabilizer because a pinch needs a *distance* input with its own
     enter/exit thresholds and its own release edge, and because the cursor's behaviour
@@ -300,7 +316,7 @@ class PinchFSM:
 
 @dataclass
 class GestureStateMachine:
-    """UNKNOWN -> CANDIDATE -> CONFIRMED -> ACTIVE -> RELEASED, per masterplan §8.6."""
+    """UNKNOWN -> CANDIDATE -> CONFIRMED -> ACTIVE -> RELEASED, per masterplan Â§8.6."""
 
     candidate: float = 0.60
     confirmed: float = 0.80

@@ -177,6 +177,16 @@ class Pipeline:
             actions.append(toggle)
             reasons.append("both palms held -> arm/disarm")
 
+        # Two raised fists opens/closes the inventory. Gesture in, raw key out: the
+        # binding lives in controls.yaml so the same code drives any key.
+        keypress = ""
+        if self.mapper.inventory_intent(readings, f, now_ms):
+            actions.append(SemanticAction.INVENTORY_TOGGLE)
+            keypress = self.mapper.key_for(SemanticAction.INVENTORY_TOGGLE)
+            reasons.append(
+                f"both fists raised -> {keypress or SemanticAction.INVENTORY_TOGGLE.value}"
+            )
+
         if SemanticAction.ESTOP in actions:
             return PipelineDecision(
                 action=ActionFrame(estop=True, actions=tuple(actions)),
@@ -312,6 +322,7 @@ class Pipeline:
             buttons=Buttons(attack=attack_now, use=self._hold_use),
             cursor=cursor,
             actions=others + edges,
+            keypress=keypress,
         )
         sw.mark("action")
 

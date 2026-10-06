@@ -80,6 +80,10 @@ class EnginePacket:
     buttons: ButtonState = field(default_factory=ButtonState)
     gui: GuiStateOut = field(default_factory=GuiStateOut)
     hotbar_slot: int | None = None
+    # Raw key to tap once (one datagram, one press+release in the mod). Carried as a name
+    # rather than a scan code so the protocol stays independent of key layouts, and the
+    # mod resolves it against its own `options` bindings.
+    key: str = ""
     estop: bool = False
     armed: bool = False
 
@@ -109,6 +113,8 @@ class EnginePacket:
                 out["gui"]["click"] = self.gui.click
         if self.hotbar_slot is not None:
             out["hotbar"] = {"slot": int(self.hotbar_slot)}
+        if self.key:
+            out["key"] = self.key
         if self.estop:
             out["estop"] = True
         # `armed` is always emitted. The mod refuses input unless it sees `armed:true`,
@@ -160,6 +166,7 @@ class EnginePacket:
                 click=str(gui.get("click") or ""),
             ),
             hotbar_slot=int(hotbar["slot"]) if "slot" in hotbar else None,
+            key=str(d.get("key") or ""),
             estop=bool(d.get("estop", False)),
             # armed defaults to FALSE, matching the mod's own default. An engine that
             # omits the field has not asserted it is armed, and a packet from a process
@@ -182,6 +189,7 @@ class EnginePacket:
             and self.buttons.is_idle()
             and self.gui.is_idle()
             and self.hotbar_slot is None
+            and self.key == ""
         )
 
 

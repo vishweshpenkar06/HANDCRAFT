@@ -4,7 +4,33 @@ All notable changes to HandCraft. Format: [Keep a Changelog](https://keepachange
 
 ## [Unreleased]
 
-All 19 masterplan phases built. 192 tests pass, 1 skipped (the webcam test is opt-in).
+All 19 masterplan phases built. 210 tests pass, 1 skipped (the webcam test is opt-in).
+
+### Gesture → raw key (`handcraft` addition)
+
+- **`controls.yaml` gains a `keys:` map**: any semantic action → any key name. Adding a
+  gesture→key mapping is a YAML edit, not a code change.
+- **`ActionFrame.keypress`** carries a one-shot key through every backend: dry run logs
+  it, `OsInputBackend` taps it, and the mod sends it over UDP and presses **the player's
+  own binding** for that name (layout-independent, rebind-safe).
+- **Two raised fists → `E`** (masterplan §9.1's "both palms up and lift", now reachable —
+  it previously existed in the enum and the OS backend but nothing could ever fire it).
+- Mod: `KeyMapping.click` takes an `InputConstants.Key`, not a `KeyMapping`, in 1.21.8,
+  and the bindings expose no key getter, so the tap is a one-tick
+  `setDown(true)`/`setDown(false)` latch.
+
+Two bugs found and fixed while building this:
+
+- **`DebouncedFlag.update()` returns a level, not an edge.** Using it for a one-shot
+  action meant a held gesture re-fired every cooldown window: holding both fists for 4 s
+  pressed `E` repeatedly, and arm/disarm toggled on a timer. Added `update_edge()`; both
+  one-shot paths use it, and a test asserts a 4-second hold presses exactly once.
+- **The inventory pose was not specific enough.** Two fists *at rest* is the most common
+  pose there is. The gesture requires both fists above the shoulder line; one fist
+  raised, two fists at rest and two open palms raised are all verified inert.
+
+The mod recognises `w s a d space leftshift leftcontrol e q t f f2 f3 f5 slash
+leftmouse rightmouse middlemouse`.
 
 ### Measured on this machine — real numbers, no estimates
 

@@ -30,7 +30,7 @@ import java.nio.charset.StandardCharsets;
 public final class BridgeReceiver {
 
     /** Immutable snapshot of the newest engine packet. */
-    public record Packet(
+public record Packet(
             long seq,
             float fwd,
             float strafe,
@@ -45,23 +45,25 @@ public final class BridgeReceiver {
             float cursorY,
             String click,
             int hotbarSlot,
+            String key,
             boolean estop,
             boolean armed,
             long wallMs) {
 
         public static final Packet NEUTRAL =
                 new Packet(0, 0f, 0f, false, false, 0f, 0f, false, false, false,
-                        0.5f, 0.5f, "", -1, false, false, 0L);
+                        0.5f, 0.5f, "", -1, "", false, false, 0L);
 
         public boolean isEstop() { return estop; }
         public boolean isArmed() { return armed; }
+        public boolean hasKey() { return key != null && !key.isEmpty(); }
 
         public boolean isNeutral() {
             return Math.abs(fwd) < 1e-3f && Math.abs(strafe) < 1e-3f
                     && !sprint && !sneak && !attack && !use && !jump
-                    && Math.abs(dyaw) < 1e-3f && Math.abs(dpitch) < 1e-3f
-                    && click.isEmpty() && hotbarSlot < 0;
+                    && click.isEmpty() && hotbarSlot < 0 && !hasKey();
         }
+    }
     }
 
     /** Thrown for a datagram we must refuse, as opposed to one we merely ignore. */
@@ -213,6 +215,7 @@ public final class BridgeReceiver {
                 f(look, "dyaw"), f(look, "dpitch"),
                 b(buttons, "attack"), b(buttons, "use"), b(buttons, "jump"),
                 cursorX, cursorY, click, hotbar,
+                o.has("key") ? o.get("key").getAsString() : "",
                 b(o, "estop"),
                 // armed defaults to FALSE. An engine that omits the field has not said it
                 // is armed, and an un-armed bridge must not drive the player.

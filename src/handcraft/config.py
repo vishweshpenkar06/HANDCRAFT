@@ -246,6 +246,20 @@ class Controls(BaseModel):
     gestures: list[GestureBinding] = Field(default_factory=list)
     continuous: list[ContinuousBinding] = Field(default_factory=list)
     cooldowns_ms: dict[SemanticAction, int] = Field(default_factory=dict)
+    # Semantic action -> raw key name. This is the escape hatch that makes any gesture
+    # able to press any key without new code: bind an action to a key here and every
+    # backend (dry run, OS injection, mod bridge) will press it.
+    keys: dict[SemanticAction, str] = Field(default_factory=dict)
+
+    @field_validator("keys")
+    @classmethod
+    def _valid_keys(cls, v: dict[SemanticAction, str]) -> dict[SemanticAction, str]:
+        for action, key in v.items():
+            if not key or not key.strip():
+                raise ValueError(f"keys[{action.value}] is empty; give it a key name")
+            if len(key.strip()) > 24:
+                raise ValueError(f"keys[{action.value}] is not a key name: {key!r}")
+        return {a: k.strip() for a, k in v.items()}
 
     @field_validator("cooldowns_ms")
     @classmethod

@@ -72,9 +72,31 @@ prints what it *would* send, and touches nothing.
 | attack / mine | **punch = click**, **stab and hold = hold attack** |
 | use / place | raised open hand (must be above the shoulder line) |
 | hotbar | swipe left / right, one swipe = one slot |
-| inventory | index fingertip = cursor, **pinch = grab, move = drag, release = drop** |
+| inventory | **two raised fists → `E`** |
+| inventory cursor | index fingertip = cursor, **pinch = grab, move = drag, release = drop** |
 | arm / disarm | hold both open palms for 1 s |
 | **emergency stop** | **F10** (never ESC — that is Minecraft's pause menu) |
+
+### Gesture → raw key
+
+Any semantic action can drive any key, with no new code. Bind it in
+`config/controls.yaml`:
+
+```yaml
+keys:
+  INVENTORY_TOGGLE: e      # two raised fists
+```
+
+Every backend honours it — dry run prints it, OS injection taps it, and the mod bridge
+sends it to Minecraft, where it is resolved against **your own key bindings** (so if you
+rebind inventory to `r`, the bridge presses `r`).
+
+Key names the mod understands: `w s a d space leftshift leftcontrol e q t f f2 f3 f5
+slash leftmouse rightmouse middlemouse`.
+
+Each keypress is an **edge**: holding the gesture presses once, not once per cooldown
+window. The pose must also be specific — two fists *raised* is inventory; two fists at
+rest, one fist raised, and two open palms raised are all correctly inert.
 
 ## Configuration
 

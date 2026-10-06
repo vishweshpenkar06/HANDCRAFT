@@ -84,6 +84,10 @@ class ActionFrame:
     cursor: Cursor | None = None
     hotbar_slot: int | None = None
     actions: tuple[SemanticAction, ...] = ()
+    # A raw key to tap once this tick, resolved from `controls.yaml` `keys:`. Empty on
+    # almost every frame: it is an *edge*, so a held gesture produces one press, not one
+    # per frame. This is what lets any gesture drive any key with no new code.
+    keypress: str = ""
     estop: bool = False
 
     @property
@@ -96,8 +100,12 @@ class ActionFrame:
             or not self.buttons.is_idle()
             or (self.cursor is not None and (self.cursor.click or self.cursor.grabbed))
             or self.hotbar_slot is not None
+            or self.keypress
             or self.estop
         )
+
+    def with_keypress(self, key: str) -> ActionFrame:
+        return replace(self, keypress=key)
 
     def with_movement(self, **kw) -> ActionFrame:
         return replace(self, movement=replace(self.movement, **kw))

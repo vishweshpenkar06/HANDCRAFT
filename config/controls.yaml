@@ -74,9 +74,20 @@ continuous:
   - {source: right_index_tip,   action: CURSOR_MOVE, gain: 1.0}
   - {source: arm_swing,         action: MOVE_FORWARD, gain: 1.0}
 
+# Raw keys. This is the general mechanism: any semantic action listed here is tapped
+# once when its gesture fires, on every backend (dry run, OS injection, mod bridge).
+# The mod resolves the name against your own Minecraft bindings, so if you rebind
+# inventory to "r", the bridge presses "r" -- what a human pressing "e" would do anyway.
+#
+# Names the mod understands: w s a d space leftshift leftcontrol e q t f f2 f3 f5 slash
+#                            leftmouse rightmouse middlemouse
+keys:
+  INVENTORY_TOGGLE: e
+
 cooldowns_ms:
   JUMP: 400
   USE_PRESS: 350
   ATTACK_PRESS: 150
   HOTBAR_NEXT: 300
   HOTBAR_PREV: 300
+  INVENTORY_TOGGLE: 700

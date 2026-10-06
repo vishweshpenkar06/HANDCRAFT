@@ -178,6 +178,8 @@ class ModBridgeBackend:
         if frame.cursor is not None:
             p.gui.cursor = (frame.cursor.x, frame.cursor.y)
             p.gui.click = frame.cursor.click
+        if frame.keypress:
+            p.key = frame.keypress
         return p
 
     def apply(self, frame: ActionFrame) -> None:

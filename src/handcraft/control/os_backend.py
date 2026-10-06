@@ -133,10 +133,18 @@ class OsInputBackend:
             if frame.hotbar_slot is not None:
                 self._send_hotbar(frame.hotbar_slot)
 
+            if frame.keypress:
+                self._tap(frame.keypress)
+
             for action in frame.actions:
-                if action.value == "INVENTORY_TOGGLE":
-                    self._pdi.press("e")
-                    self._pdi.release("e")
+                if action.value == "INVENTORY_TOGGLE" and not frame.keypress:
+                    # Reached only when no key is bound in controls.yaml. Warned once
+                    # rather than silently doing nothing, which is the failure mode this
+                    # whole mechanism exists to remove.
+                    log.warning(
+                        "INVENTORY_TOGGLE fired with no key bound; add it to keys: in "
+                        "config/controls.yaml (e.g. INVENTORY_TOGGLE: e)"
+                    )
 
             self._flush_look(frame)
 
@@ -168,6 +176,18 @@ class OsInputBackend:
             self._pdi.click(1)
         elif c.click == "right_down":
             self._pdi.click(2)
+
+    def _tap(self, key: str) -> None:
+        """Press and release a key once.
+
+        pydirectinput's press/release is the same edge a human key makes, which is what
+        Minecraft's inventory/screenshot/etc. bindings listen for.
+        """
+        try:
+            self._pdi.press(key)
+            self._pdi.release(key)
+        except Exception as exc:  # noqa: BLE001 - a failed key must not kill the loop
+            log.error("key tap %r failed: %s", key, exc)
 
     def _send_hotbar(self, slot: int) -> None:
         if not 0 <= slot <= 8:

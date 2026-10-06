@@ -68,6 +68,11 @@ class ActionMapper:
         self._sneak = HysteresisSneak(config)
         self._jump_flag = DebouncedFlag(stable_ms=80)
         self._arm_flag = DebouncedFlag(stable_ms=1000)
+        # Two raised fists is a deliberate, slightly awkward pose, so it does not need a
+        # long hold -- but it must still be debounced and cooled down, or a held double
+        # fist opens and closes the inventory every cooldown window.
+        self._inventory_flag = DebouncedFlag(stable_ms=250)
+        self.inventory_cooldown_ms = 700
         # One swipe, one action. The classifier keeps reporting the same swipe for as
         # long as the trajectory satisfies it (~0.7s including the settle), so a plain
         # per-action cooldown would still fire three hotbar changes for one gesture.
@@ -164,6 +169,41 @@ class ActionMapper:
             if SemanticAction.CURSOR_RELEASE in actions:
                 actions.remove(SemanticAction.CURSOR_RELEASE)
         return MappingResult(tuple(actions), tuple(reasons))
+
+    def key_for(self, action: SemanticAction) -> str:
+        """Raw key name bound to `action` in `controls.yaml`, or "" if unbound."""
+        return self.controls.keys.get(action, "")
+
+    def both_hands_raised(
+        self, readings: dict, features=None, require: HandGesture = HandGesture.FIST
+    ) -> bool:
+        """Both hands showing `require` and both above the shoulder line.
+
+        This is masterplan §9.1's "both palms up and lift" -- the inventory gesture. Two
+        conditions, because one alone is useless: two open palms resting at your sides is
+        the most common pose there is, and one raised hand plus one at rest is just a
+        wave.
+        """
+        wanted = Handedness.RIGHT in readings and Handedness.LEFT in readings
+        if not wanted:
+            return False
+        for which in (Handedness.RIGHT, Handedness.LEFT):
+            reading = readings[which]
+            if reading.gesture is not require or reading.confidence < 0.80:
+                return False
+            position = features.hand_position(which) if features is not None else None
+            if position is None or position[1] >= RAISED_HAND_Y:
+                return False
+        return True
+
+    def inventory_intent(self, readings: dict, features, now_ms: float) -> bool:
+        """Rising edge of "both fists raised" -- the inventory open/close gesture."""
+        pose = self.both_hands_raised(readings, features, HandGesture.FIST)
+        if not self._inventory_flag.update_edge(pose, now_ms):
+            return False
+        if not self.cooldowns.try_fire(SemanticAction.INVENTORY_TOGGLE, now_ms):
+            return False
+        return True
 
     def use_intent(
         self, reading: HandReading | None, context: GameContext, features=None
@@ -279,7 +319,7 @@ class ActionMapper:
 
     def arm_toggle(self, both_palms: bool, now_ms: float) -> SemanticAction | None:
         """Hold both open palms for a second to arm or disarm."""
-        if self._arm_flag.update(both_palms, now_ms):
+        if self._arm_flag.update_edge(both_palms, now_ms):
             return SemanticAction.ARM_TOGGLE
         return None
 

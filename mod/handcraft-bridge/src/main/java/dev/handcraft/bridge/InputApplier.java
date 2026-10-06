@@ -2,6 +2,7 @@ package dev.handcraft.bridge;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Options;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
@@ -17,6 +18,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Applies a {@link BridgeReceiver.Packet} to the game.
@@ -49,6 +53,9 @@ public final class InputApplier {
     private boolean attackHeld;
     private boolean useHeld;
     private int lastHotbar = -1;
+    /** Key held down this tick; released on the next one. */
+    private String pendingKey;
+    private final Set<String> warnedKeys = new HashSet<>();
     private boolean pressedForward;
     private boolean pressedBack;
     private boolean pressedLeft;
@@ -75,7 +82,84 @@ public final class InputApplier {
         applyLook(mc, packet);
         applyButtons(mc, packet);
         applyHotbar(mc, packet);
+        applyKey(mc, packet);
         applyCursor(mc, packet);
+    }
+
+    /**
+     * Tap a raw key named by the engine, resolved against Minecraft's own bindings.
+     *
+     * <p>Resolved by binding rather than scan code, so this is layout-independent and
+     * rebind-safe: the engine sends {@code "e"}, and a player who bound inventory to
+     * {@code "r"} gets their own binding pressed.
+     *
+     * <p>Implemented as a one-tick down-then-release latch, because in 1.21.8
+     * {@code KeyMapping.click} takes an {@code InputConstants.Key} rather than a
+     * {@code KeyMapping}, and reading a binding's current key would need a getter these
+     * mappings do not expose.
+     */
+    private void applyKey(Minecraft mc, BridgeReceiver.Packet p) {
+        // Always clear the previous latch first: a key left down across two ticks is a
+        // key the player cannot release.
+        if (pendingKey != null) {
+            KeyMapping previous = resolveKey(mc, pendingKey);
+            if (previous != null) {
+                previous.setDown(false);
+            }
+            pendingKey = null;
+        }
+        if (!p.hasKey()) {
+            return;
+        }
+        KeyMapping mapping = resolveKey(mc, p.key());
+        if (mapping == null) {
+            if (warnedKeys.add(p.key())) {
+                log("unknown key '" + p.key()
+                        + "' -- check keys: in config/controls.yaml against InputApplier");
+            }
+            return;
+        }
+        mapping.setDown(true);
+        pendingKey = p.key();
+        log("key " + p.key());
+    }
+
+    /**
+     * Engine key name -> the player's current KeyMapping for that action.
+     *
+     * <p>Field names verified against the official 1.21.8 mappings
+     * ({@code Options.keyUp}, {@code keyDown}, {@code keyLeft}, {@code keyRight},
+     * {@code keyJump}, {@code keyShift}, {@code keySprint}, {@code keyAttack},
+     * {@code keyUse}, {@code keyInventory}, {@code keyPickItem}, {@code keyDrop},
+     * {@code keyChat}, {@code keyCommand}, {@code keyScreenshot},
+     * {@code keySwapOffhand}, {@code keyTogglePerspective}, {@code keySmoothCamera}).
+     */
+    private static KeyMapping resolveKey(Minecraft mc, String name) {
+        Options o = mc.options;
+        if (o == null) {
+            return null;
+        }
+        return switch (name.toLowerCase(Locale.ROOT)) {
+            case "e" -> o.keyInventory;
+            case "q" -> o.keyDrop;
+            case "t" -> o.keyChat;
+            case "f" -> o.keySwapOffhand;
+            case "f3" -> o.keyTogglePerspective;
+            case "f5" -> o.keySmoothCamera;
+            case "f2" -> o.keyScreenshot;
+            case "slash" -> o.keyCommand;
+            case "w" -> o.keyUp;
+            case "s" -> o.keyDown;
+            case "a" -> o.keyLeft;
+            case "d" -> o.keyRight;
+            case "space" -> o.keyJump;
+            case "leftshift" -> o.keyShift;
+            case "leftcontrol" -> o.keySprint;
+            case "leftmouse" -> o.keyAttack;
+            case "rightmouse" -> o.keyUse;
+            case "middlemouse" -> o.keyPickItem;
+            default -> null;
+        };
     }
 
     private void applyMovement(Minecraft mc, BridgeReceiver.Packet p) {
@@ -210,6 +294,7 @@ public final class InputApplier {
         attackHeld = false;
         useHeld = false;
         lastHotbar = -1;
+        pendingKey = null;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options == null) {
             return;

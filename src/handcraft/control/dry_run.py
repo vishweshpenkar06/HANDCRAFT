@@ -138,6 +138,7 @@ class DryRunBackend:
         self.look_deltas: list[tuple[float, float]] = []
         self.clicks: list[str] = []
         self.hotbar: list[int] = []
+        self.keypresses: list[str] = []
         self.releases = 0
         self._t0 = time.perf_counter()
 
@@ -154,6 +155,9 @@ class DryRunBackend:
         if frame.hotbar_slot is not None:
             self.hotbar.append(frame.hotbar_slot)
             self.log_fn(f"HOTBAR slot {frame.hotbar_slot}")
+        if frame.keypress:
+            self.keypresses.append(frame.keypress)
+            self.log_fn(f"KEY    {frame.keypress}")
         for action in frame.actions:
             if action not in (
                 SemanticAction.JUMP,

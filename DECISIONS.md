@@ -103,6 +103,39 @@ masterplan §14 order kept. Backend A needs no mod at all and is the fallback, w
 matters because it also proves out the SafetyManager and the semantic-action layer
 independently of Java.
 
+## D14 — Gesture → key is data, not code
+
+masterplan §9.1 binds "both palms up and lift" to inventory, and the OS backend had a
+hardcoded `press("e")` for it — with **no binding anywhere that could ever fire it**, so
+the feature existed and was unreachable.
+
+Fixed by making the key a config value: `controls.yaml` gains
+
+```yaml
+keys:
+  INVENTORY_TOGGLE: e
+```
+
+and `ActionFrame` gains a one-shot `keypress` field. Every backend honours it, so adding
+a new gesture→key mapping is a YAML edit, not a code change. The mod resolves the name
+against the player's own `Options` bindings rather than injecting a scan code, which
+makes it layout-independent and survives a rebind.
+
+`KeyMapping.click` in 1.21.8 takes an `InputConstants.Key`, not a `KeyMapping`, and the
+bindings have no key getter in these mappings, so the mod implements the tap as a
+one-tick `setDown(true)` / `setDown(false)` latch.
+
+## D15 — One-shot gestures use edges, never levels
+
+`DebouncedFlag.update()` returns its **level**, which is correct for "is the user holding
+both palms" and wrong for "arm once". Using it for the one-shot actions meant a held
+gesture re-fired every cooldown window: holding both fists for 4 seconds pressed `E`
+repeatedly, and arm/disarm toggled on a timer.
+
+Added `DebouncedFlag.update_edge()` for one-shot actions. Both the inventory and
+arm/disarm paths now use it, and `tests/test_keybindings.py` asserts that a 4-second
+hold produces exactly one keypress.
+
 ## D13 — Mojang official mappings for the 1.21.8 mod
 
 yarn for 1.21.8 exists only as `build.1` and is flagged `stable: false`. The official
