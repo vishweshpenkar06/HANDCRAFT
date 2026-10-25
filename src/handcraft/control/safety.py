@@ -64,6 +64,14 @@ class MinecraftController(ABC):
     def release_all(self) -> None:
         """Release every held input. Must be safe to call repeatedly."""
 
+    def engage(self, armed: bool) -> None:
+        """Arm or disarm the backend itself, if it has its own dead-man switch.
+
+        Backend A has none -- it is gated by `SafetyManager.should_input` alone -- so
+        the default is a no-op. Backend B must be told explicitly, or the mod keeps
+        ignoring input after the first release-all.
+        """
+
     def close(self) -> None:
         self.release_all()
 
@@ -116,11 +124,16 @@ class SafetyManager:
         if self._installed:
             return
         atexit.register(self.release_all, SafetyReason.EXIT, "atexit")
+
+        def _on_signal(sig, _frame) -> None:
+            # Release first, then let the signal do what it normally does. Swallowing
+            # it here (the old behaviour) made Ctrl+C a no-op for the whole process.
+            self.release_all(SafetyReason.EXIT, f"signal {sig}")
+            raise KeyboardInterrupt
+
         for sig in (signal.SIGINT, signal.SIGTERM):
             try:
-                signal.signal(
-                    sig, lambda s, f: self.release_all(SafetyReason.EXIT, f"signal {s}")
-                )
+                signal.signal(sig, _on_signal)
             except (ValueError, OSError):
                 # Not the main thread, or the platform lacks the signal.
                 pass

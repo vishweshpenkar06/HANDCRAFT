@@ -95,6 +95,7 @@ class Tracker:
         self._index = 0
         self._closed = False
         self._last_result: _Result | None = None
+        self._last_frame_t: float | None = None
 
         t = controls.tracking
         self._hands = vision.HandLandmarker.create_from_options(

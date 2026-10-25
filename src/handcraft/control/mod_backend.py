@@ -140,16 +140,23 @@ class ModBridgeBackend:
                 self.stats.bad_packets += 1
                 log.warning("state packet decode failed: %s", exc)
                 continue
-            self.state = GameState.from_packet(
-                {
-                    "gui_open": packet.gui_open,
-                    "held": packet.held,
-                    "target": packet.target,
-                    "health": packet.health,
-                    "in_water": packet.in_water,
-                    "t": packet.t or time.time(),
-                }
-            )
+            try:
+                self.state = GameState.from_packet(
+                    {
+                        "gui_open": packet.gui_open,
+                        "held": packet.held,
+                        "target": packet.target,
+                        "health": packet.health,
+                        "in_water": packet.in_water,
+                        "t": packet.t or time.time(),
+                    }
+                )
+            except Exception as exc:  # noqa: BLE001
+                # Same rule as decoding: a malformed state must not kill the listener,
+                # or the mod silently stops reporting for the rest of the session.
+                self.stats.bad_packets += 1
+                log.warning("state parse failed: %s", exc)
+                continue
             if self.on_state is not None:
                 try:
                     self.on_state(self.state)
@@ -216,6 +223,7 @@ class ModBridgeBackend:
     def release_all(self) -> None:
         """Send an explicit all-zero packet, then keep sending it while estopped."""
         neutral = EnginePacket(estop=self.estop, armed=False)
+        self.armed = False
         self.tracker.reset()
         for _ in range(2):
             self._send(neutral)
@@ -223,6 +231,8 @@ class ModBridgeBackend:
 
     def engage(self, armed: bool) -> None:
         """Arm or disarm. An unarmed bridge tells the mod to ignore input entirely."""
+        if armed == self.armed:
+            return
         self.armed = armed
         self._send(EnginePacket(armed=armed, estop=self.estop))
 

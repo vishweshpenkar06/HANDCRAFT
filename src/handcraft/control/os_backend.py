@@ -98,6 +98,7 @@ class OsInputBackend:
         self._last_focus_check = 0.0
         self._focused = True
         self._blocked_sends = 0
+        self._mouse_held: set[str] = set()
         self.releases = 0
         self._last_apply = time.perf_counter()
 
@@ -168,14 +169,21 @@ class OsInputBackend:
 
     def _send_cursor(self, frame: ActionFrame) -> None:
         c = frame.cursor
-        if c is None:
+        if c is None or not c.click:
             return
-        if c.click == "left_down":
-            self._pdi.click(1)
-        elif c.click == "left_up":
-            self._pdi.click(1)
-        elif c.click == "right_down":
-            self._pdi.click(2)
+        # `click()` cannot express a drag: it is down+up in one call, so the inventory
+        # grabbed and immediately dropped the stack. The FSM sends edges, so mirror
+        # them onto mouseDown/mouseUp and remember what is actually held down.
+        side = "right" if c.click.startswith("right") else "left"
+        try:
+            if c.click.endswith("_down"):
+                self._mouse_held.add(side)
+                self._pdi.mouseDown(button=side)
+            elif c.click.endswith("_up"):
+                self._pdi.mouseUp(button=side)
+                self._mouse_held.discard(side)
+        except Exception as exc:  # noqa: BLE001 - a failed click must not kill the loop
+            log.error("mouse %s failed: %s", c.click, exc)
 
     def _tap(self, key: str) -> None:
         """Press and release a key once.
@@ -212,11 +220,14 @@ class OsInputBackend:
             for ev in self.tracker.reset():
                 self._send_key(ev)
             self._pending_dx = self._pending_dy = 0.0
-            # Clear any mouse buttons the game might still consider held.
-            try:
-                self._pdi.mouseUp()
-            except Exception as exc:  # noqa: BLE001
-                log.debug("mouseUp failed: %s", exc)
+            # Release only what we actually pressed; a plain mouseUp() always means the
+            # left button and would leak a held right button.
+            held, self._mouse_held = self._mouse_held, set()
+            for side in sorted(held) or ["left"]:
+                try:
+                    self._pdi.mouseUp(button=side)
+                except Exception as exc:  # noqa: BLE001
+                    log.debug("mouseUp(%s) failed: %s", side, exc)
             self.releases += 1
 
     def close(self) -> None:

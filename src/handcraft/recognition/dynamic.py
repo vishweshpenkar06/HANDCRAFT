@@ -395,7 +395,7 @@ class MotionClassifier:
 
 
 def walk_run_speed(stats: MotionStats | None, walk_threshold: float, run_threshold: float) -> float:
-    """Map arm-swing cadence onto a forward speed in [-1, 1].
+    """Map arm-swing cadence onto a forward speed in [0, 1].
 
     Interpolates rather than thresholding so the speed is analogue: a swing just past
     the walk threshold gives a slow walk, and a hard one gives a run. masterplan Â§9.1
@@ -405,9 +405,11 @@ def walk_run_speed(stats: MotionStats | None, walk_threshold: float, run_thresho
         return 0.0
     # Cadence and amplitude both contribute: sprinting is fast *and* wide.
     energy = stats.amplitude * max(stats.frequency_hz, 0.0)
-    lo = walk_threshold * 1.0
+    lo = walk_threshold
     hi = max(run_threshold, lo + 1e-6)
-    return _clamp01((energy - lo) / (hi - lo)) * 2.0 - 1.0 if energy > lo else 0.0
+    if energy <= lo:
+        return 0.0
+    return _clamp01((energy - lo) / (hi - lo))
 
 
 def dominant_axis(dx: float, dy: float) -> str:

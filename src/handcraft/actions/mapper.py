@@ -30,8 +30,6 @@ class MappingResult:
     reasons: tuple[str, ...] = ()
 
 
-# How far above the shoulder line (in shoulder widths) a hand must be to count as# raised for use/place. masterplan §9.1: "raised right hand held N frames".RAISED_HAND_Y = -0.5
-
 # How far above the shoulder line, in shoulder widths, a hand must be to count as
 # "raised" for use/place. masterplan §9.1: "raised right hand held N frames".
 RAISED_HAND_Y = -0.5
@@ -322,6 +320,21 @@ class ActionMapper:
         if self._arm_flag.update_edge(both_palms, now_ms):
             return SemanticAction.ARM_TOGGLE
         return None
+
+    def reset(self) -> None:
+        """Forget every level, edge and cooldown.
+
+        Called when the pipeline resets (new session, after a stop): leaving the
+        stabilisers latched would make the next frame fire a release edge for a key
+        that was never pressed in this session.
+        """
+        self.cooldowns.release_all()
+        self._forward.reset()
+        self._sprint.reset()
+        self._sneak.reset()
+        for flag in (self._jump_flag, self._arm_flag, self._inventory_flag):
+            flag.release()
+        self._last_swipe_at.clear()
 
 
 class HysteresisSneak:

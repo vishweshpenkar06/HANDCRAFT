@@ -86,6 +86,26 @@ def classify_item(item_id: str | None) -> HeldItem:
     return HeldItem.BLOCK
 
 
+def _target_position(pos: object) -> tuple[float, float, float]:
+    """Target coordinates from either shape the mod may send.
+
+    The Fabric mod serialises `target.pos` as `{x, y, z}`; older payloads and tests
+    use `[x, y, z]`. An entity target has no position at all, so anything malformed
+    degrades to the origin rather than raising in the receive thread.
+    """
+    if isinstance(pos, dict):
+        vals = (pos.get("x"), pos.get("y"), pos.get("z"))
+    elif isinstance(pos, (list, tuple)):
+        vals = tuple(pos)[:3]
+    else:
+        return (0.0, 0.0, 0.0)
+    try:
+        out = tuple(float(v) for v in vals)
+    except (TypeError, ValueError):
+        return (0.0, 0.0, 0.0)
+    return (out + (0.0, 0.0, 0.0))[:3]  # type: ignore[return-value]
+
+
 @dataclass(frozen=True)
 class Target:
     kind: str = ""  # "block" | "entity" | ""
@@ -120,6 +140,7 @@ class GameState:
             gui_state = GuiState.UNKNOWN
         held_id = str(payload.get("held") or "")
         tgt = payload.get("target") or {}
+        x, y, z = _target_position(tgt.get("pos"))
         return GameState(
             gui_open=gui_state,
             held_id=held_id,
@@ -127,9 +148,9 @@ class GameState:
             target=Target(
                 kind=str(tgt.get("type") or ""),
                 id=str(tgt.get("id") or ""),
-                x=float(tgt.get("pos", [0, 0, 0])[0] if tgt.get("pos") else 0.0),
-                y=float(tgt.get("pos", [0, 0, 0])[1] if tgt.get("pos") else 0.0),
-                z=float(tgt.get("pos", [0, 0, 0])[2] if tgt.get("pos") else 0.0),
+                x=x,
+                y=y,
+                z=z,
             ),
             health=float(payload.get("health", 20.0)),
             in_water=bool(payload.get("in_water", False)),

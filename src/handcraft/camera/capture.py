@@ -153,12 +153,18 @@ class Camera:
     # -- consumer -------------------------------------------------------------
 
     def read(self, timeout: float = 1.0) -> CapturedFrame | None:
-        """Newest frame, or None on timeout. Never blocks indefinitely."""
+        """Newest frame, or None on timeout. Never blocks indefinitely.
+
+        The frame is **consumed**. Returning the newest without popping makes `read()`
+        hand back the same frame forever whenever inference keeps up, and the opt-in
+        webcam test (which asserts the next read is newer) catches exactly that.
+        """
         deadline = now() + timeout
         while True:
             with self._lock:
                 if self._queue:
-                    return self._queue[-1]
+                    frame = self._queue.popleft()
+                    return frame
             if not self._running.is_set() or now() >= deadline:
                 return None
             self._wake.wait(timeout=0.05)

@@ -109,6 +109,7 @@ class Pipeline:
         self.store.clear()
         self.features.reset()
         self.motion.reset()
+        self.mapper.reset()
         self.cursor.reset()
         self.look.reset()
         self._last_t = 0.0
@@ -179,13 +180,20 @@ class Pipeline:
 
         # Two raised fists opens/closes the inventory. Gesture in, raw key out: the
         # binding lives in controls.yaml so the same code drives any key.
-        keypress = ""
         if self.mapper.inventory_intent(readings, f, now_ms):
             actions.append(SemanticAction.INVENTORY_TOGGLE)
-            keypress = self.mapper.key_for(SemanticAction.INVENTORY_TOGGLE)
             reasons.append(
-                f"both fists raised -> {keypress or SemanticAction.INVENTORY_TOGGLE.value}"
+                f"both fists raised -> {self.mapper.key_for(SemanticAction.INVENTORY_TOGGLE) or SemanticAction.INVENTORY_TOGGLE.value}"
             )
+
+        # Any action with a `keys:` binding becomes one key tap this tick. That is the
+        # general escape hatch: a new gesture-to-key binding needs no backend change.
+        keypress = ""
+        for action in dict.fromkeys(actions):
+            bound = self.mapper.key_for(action)
+            if bound:
+                keypress = bound
+                break
 
         if SemanticAction.ESTOP in actions:
             return PipelineDecision(
@@ -271,6 +279,12 @@ class Pipeline:
             self._attack_tap_until = None
 
         attack_now = self._hold_attack or self._attack_tap_until is not None
+        if gui_open:
+            # With a screen open the cursor owns clicks; a punch must not also swing at
+            # the world behind the inventory (and cancel the drag in progress).
+            attack_now = False
+            self._hold_attack = False
+            self._attack_tap_until = None
         if attack_now and not self._attack_was:
             edges.append(SemanticAction.ATTACK_PRESS)
         elif not attack_now and self._attack_was:
@@ -347,11 +361,24 @@ class Pipeline:
     ) -> None:
         """The one place input is allowed to leave the process."""
         sw = Stopwatch()
-        if self.safety is not None and not self.safety.should_input():
-            controller.release_all()
-            sw.mark("send")
-            self.metrics.record_tick(sw)
-            return
+        if self.safety is not None:
+            # Arming is a command, not input: handle it before the gate, or a disarmed
+            # system could never be armed by the gesture that is supposed to arm it.
+            actions = decision.action.actions
+            if SemanticAction.ESTOP in actions:
+                self.safety.emergency_stop("estop action")
+            if SemanticAction.ARM_TOGGLE in actions:
+                self.safety.toggle()
+            if not self.safety.should_input():
+                controller.release_all()
+                sw.mark("send")
+                self.metrics.record_tick(sw)
+                return
+            # Backend B has its own dead-man switch; it must be told we are armed again
+            # after any release-all, or it stays deaf for the rest of the session.
+            engage = getattr(controller, "engage", None)
+            if engage is not None:
+                engage(True)
         controller.apply(decision.action)
         sw.mark("send")
         self.metrics.record_tick(sw)

@@ -101,11 +101,9 @@ class InventoryCursor:
 
         if self._prev_tip is not None and dt > 0:
             delta = tip - self._prev_tip
-            neutral = np.array([self.calibration.neutral_x, self.calibration.neutral_y])
-            relative = delta - (neutral * 0.0)  # delta is already relative to the hand
             gain = self.calibration.gain * (dt / (1.0 / 30.0))
-            self.x = float(np.clip(self._sx.update(self.x + relative[0] * gain), 0.0, 1.0))
-            self.y = float(np.clip(self._sy.update(self.y + relative[1] * gain), 0.0, 1.0))
+            self.x = float(np.clip(self._sx.update(self.x + delta[0] * gain), 0.0, 1.0))
+            self.y = float(np.clip(self._sy.update(self.y + delta[1] * gain), 0.0, 1.0))
         self._prev_tip = tip
 
         if pinch_ratio is not None:
